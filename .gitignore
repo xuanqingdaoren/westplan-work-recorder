@@ -1,0 +1,32 @@
+# ---- 本地真实数据、设置、日志：绝不提交 ----
+/西部计划工作记录.json
+/西部计划工作记录器.settings.json
+/西部计划工作记录器.log
+*.settings.local.json
+.env
+.env.*
+
+# ---- 凭据与安卓签名材料：绝不提交 ----
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# ---- 构建产物与缓存 ----
+__pycache__/
+*.py[cod]
+/build/
+/dist/
+/_internal/
+/rust/target/
+/rust/.cargo-home/
+/rust/.cargo/
+node_modules/
+*.log
+
+# ---- 明确保留演示/示例数据 ----
+!rust/demo-data/
+!rust/demo-data/**
+!python/samples/
+!python/samples/**

@@ -1,0 +1,20 @@
+[package]
+name = "westplan-recorder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "westplan-recorder"
+path = "src/main.rs"
+
+[dependencies]
+recorder-core = { path = "../../crates/recorder-core" }
+eframe = { version = "=0.29.1", default-features = false, features = ["glow", "default_fonts"] }
+rfd = "=0.15.4"
+chrono.workspace = true
+
+[build-dependencies]
+winresource = "=0.1.27"
+

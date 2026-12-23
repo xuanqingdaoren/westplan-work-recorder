@@ -1,0 +1,18 @@
+[package]
+name = "recorder-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+calamine = { version = "=0.26.1", features = ["dates"] }
+rust_xlsxwriter = "=0.79.0"
+ureq = { version = "=2.12.1", features = ["json"] }
+zip = { version = "=0.6.6", default-features = false, features = ["deflate"] }
+# calamine 0.26 uses zip 2.x APIs that changed in zip 2.6; pinning the
+# transitive zip release through an explicit dependency keeps it compiling.
+zip2 = { package = "zip", version = "=2.2.2", default-features = false, features = ["deflate"] }

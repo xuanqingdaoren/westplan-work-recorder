@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f2f4f8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>西部计划工作记录器</title>
+<style>
+/* 目标机型：6.67 英寸 3200×1440 横屏（CSS 逻辑尺寸约 944×425，DPR≈3.4） */
+:root{
+  --bg:#f2f4f8; --panel:#fff; --fg:#1b1f27; --muted:#6b7280; --border:#dfe3ea;
+  --accent:#087dff; --danger:#d54b58; --sel:#e8f2ff; --soft:#f7f9fc;
+  --radius:10px;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  background:var(--bg);color:var(--fg);font-size:13px;
+  overflow:hidden;overscroll-behavior:none;user-select:none;
+}
+#app{
+  display:flex;flex-direction:column;height:100vh;height:100dvh;
+  padding:var(--st) var(--sr) var(--sb) var(--sl);
+}
+/* ---------------- 顶部栏 ---------------- */
+.bar{
+  display:flex;align-items:center;gap:8px;height:44px;flex:0 0 auto;
+  padding:0 10px;background:var(--panel);border-bottom:1px solid var(--border);
+}
+.brand{font-weight:600;font-size:14px;letter-spacing:.2px}
+.brand small{font-weight:400;color:var(--muted);margin-left:6px;font-size:11px}
+.bar .grow{flex:1}
+button{
+  font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--border);
+  border-radius:8px;padding:6px 10px;line-height:1.1;cursor:pointer;white-space:nowrap;
+}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.ok{background:#159576;border-color:#159576;color:#fff}
+button.danger{color:var(--danger);border-color:#f0c9cd}
+button.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+button.sm{padding:5px 8px;font-size:12px}
+/* ---------------- 主体 ---------------- */
+.workspace{flex:1;display:flex;min-height:0}
+.side{
+  width:300px;width:clamp(240px,32vw,320px);flex:0 0 auto;background:var(--panel);
+  border-right:1px solid var(--border);overflow-y:auto;padding:10px 12px 16px;
+  -webkit-overflow-scrolling:touch;
+}
+.board{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.board-top{
+  display:flex;align-items:center;gap:10px;padding:6px 12px;flex:0 0 auto;
+}
+.summary{color:var(--muted);font-size:12px;margin-left:auto}
+.seg{display:flex;background:#e9edf3;border-radius:8px;padding:2px}
+.seg button{
+  border:none;background:transparent;padding:5px 12px;border-radius:6px;
+  color:var(--muted);font-size:12.5px;
+}
+.seg button.on{background:#fff;color:var(--fg);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.gantt{flex:1;position:relative;margin:0 10px 10px;background:#fff;
+  border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;min-height:0}
+#gantt{display:block;width:100%;height:100%;touch-action:none}
+/* ---------------- 表单 ---------------- */
+.field{margin-top:9px}
+.field>label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+input[type=date],input[type=text],input[type=password],textarea,select{
+  width:100%;font:inherit;color:var(--fg);background:var(--soft);
+  border:1px solid var(--border);border-radius:8px;padding:7px 9px;outline:none;
+}
+input:focus,textarea:focus{border-color:var(--accent);background:#fff}
+textarea{resize:none}
+.row2{display:flex;gap:8px}
+.row2>.field{flex:1;margin-top:9px}
+.cat{display:flex;gap:8px;align-items:center}
+.cat .chip{width:18px;height:18px;border-radius:5px;flex:0 0 auto;
+  border:1px solid rgba(0,0,0,.08);background:#c9cfd8}
+.cat select{flex:1;min-width:0}
+.cat button{flex:0 0 auto;padding:6px 9px}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btns>button{flex:1;padding:9px 4px}
+.btns3{display:flex;gap:6px}
+.btns3>button{flex:1;font-size:12px;padding:7px 2px}
+hr{border:none;border-top:1px solid var(--border);margin:13px 0 10px}
+.detail{font-size:12px;line-height:1.55}
+.detail .nm{font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px}
+.chip{width:10px;height:10px;border-radius:3px;flex:0 0 auto;background:#c9cfd8}
+.detail .meta{color:var(--muted);margin-top:3px}
+.detail .st{margin-top:3px;color:#374151;white-space:pre-wrap}
+.hint{color:var(--muted);font-size:11px;line-height:1.45}
+/* ---------------- 弹层 ---------------- */
+#overlay{position:fixed;inset:0;background:rgba(17,24,39,.42);display:flex;
+  align-items:center;justify-content:center;padding:16px;z-index:50}
+#overlay[hidden]{display:none}
+.sheet{width:min(560px,94vw);max-height:86vh;background:#fff;border-radius:14px;
+  box-shadow:0 18px 48px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
+.sheet-head{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)}
+.sheet-head b{font-size:14px}
+.sheet-head button{margin-left:auto;border:none;background:transparent;font-size:16px;color:var(--muted)}
+.sheet-body{padding:14px;overflow-y:auto}
+.sheet-body .field:first-child{margin-top:0}
+.sheet-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.sheet-actions button{flex:1;padding:9px 6px}
+.step{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 10px}
+/* ---------------- 提示 ---------------- */
+#toast{position:fixed;left:50%;bottom:calc(18px + var(--sb));transform:translate(-50%,20px);
+  background:#1b1f27;color:#fff;padding:9px 16px;border-radius:20px;font-size:12.5px;
+  opacity:0;transition:.22s;pointer-events:none;z-index:80;max-width:80vw;text-align:center}
+#toast.show{opacity:.94;transform:translate(-50%,0)}
+/* ---------------- 竖屏提示 ---------------- */
+#rotate{display:none;position:fixed;inset:0;background:#0f172a;color:#fff;z-index:99;
+  align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:15px}
+#rotate .ico{width:46px;height:70px;border:3px solid #fff;border-radius:8px;
+  animation:tilt 1.6s ease-in-out infinite}
+@keyframes tilt{0%,40%{transform:rotate(0)}70%,100%{transform:rotate(90deg)}}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="brand">西部计划工作记录器<small id="countLabel"></small></div>
+    <div class="grow"></div>
+    <button class="sm" id="btnImport">导入</button>
+    <button class="sm" id="btnExport">导出</button>
+    <button class="sm" id="btnSettings">设置</button>
+  </header>
+
+  <main class="workspace">
+    <aside class="side">
+      <div class="row2">
+        <div class="field"><label>开始时间</label><input type="date" id="fStart"></div>
+        <div class="field"><label>截至时间</label><input type="date" id="fEnd"></div>
+      </div>
+      <div class="field">
+        <label>项目名称</label>
+        <input type="text" id="fName" placeholder="例如：乡村青年志愿服务岗" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>完成情况</label>
+        <textarea id="fStatus" rows="2" placeholder="简单描述完成情况"></textarea>
+      </div>
+      <div class="field">
+        <label>工作分类</label>
+        <div class="cat">
+          <span class="chip" id="categoryChip"></span>
+          <select id="fCategory"></select>
+          <button class="sm" id="btnNewCategory">新建分类</button>
+        </div>
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnAdd">添加</button>
+        <button id="btnEdit">修改</button>
+        <button class="danger" id="btnDel">删除</button>
+      </div>
+      <button class="ok" id="btnDone" style="width:100%;margin-top:8px">确认完成</button>
+
+      <hr>
+      <div class="detail" id="detail">
+        <div class="nm"><span class="chip"></span>未选中记录</div>
+        <div class="meta">点击右侧甘特图中的条目查看详情</div>
+      </div>
+
+      <hr>
+      <div class="field" style="margin-top:0">
+        <label>导出工作总结</label>
+        <div class="btns3">
+          <button data-period="week">本周</button>
+          <button data-period="quarter">本季度</button>
+          <button data-period="year">本年度</button>
+        </div>
+        <div class="hint" style="margin-top:7px">按工作年度计算：每年 8 月 1 日起算。</div>
+      </div>
+    </aside>
+
+    <section class="board">
+      <div class="board-top">
+        <div class="seg" id="seg">
+          <button data-filter="week">本周</button>
+          <button data-filter="month">本月</button>
+          <button data-filter="quarter">本季度</button>
+          <button data-filter="all" class="on">全部</button>
+        </div>
+        <div class="summary" id="summary">共 0 条记录</div>
+      </div>
+      <div class="gantt" id="ganttWrap"><canvas id="gantt"></canvas></div>
+    </section>
+  </main>
+</div>
+
+<div id="overlay" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><b id="sheetTitle"></b><button id="sheetClose">✕</button></div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="rotate"><div class="ico"></div><div>请将手机横屏使用</div></div>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* ========================================================================
+   西部计划工作记录器 · Android 横屏版
+   单文件离线应用：数据保存在浏览器 localStorage，可导出 JSON / CSV / Word
+   ===================================================================== */
+
+const PRESET_COLORS = ['#087DFF', '#159576', '#E8A138', '#D54B58', '#8B68D9', '#197FA8', '#657080'];
+const DEFAULT_CATEGORIES = {
+  '合同': '#087DFF',
+  '清欠': '#159576',
+  '标书': '#E8A138',
+  '日常': '#D54B58',
+  '志愿者服务': '#8B68D9',
+  '活动': '#197FA8',
+  '其他': '#657080',
+};
+// 旧记录没有分类时，按名称关键词推断（按顺序匹配）
+const CATEGORY_KEYWORDS = [
+  ['标书', ['标书', '投标', '招标']],
+  ['清欠', ['清欠', '催款', '欠款', '案件', '受理费', '回款']],
+  ['志愿者服务', ['志愿者', '志愿']],
+  ['活动', ['活动', '比赛', '大会', '宣讲', '培训', '党日', '元旦', '视频', '唱歌']],
+  ['合同', ['合同', '协议', '会签', '用印', '盖章', '经办会', '议题', '条款']],
+];
+const STORE_RECORDS = 'westplan.records.v2';
+const STORE_SETTINGS = 'westplan.settings.v2';
+const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions';
+const DEFAULT_PROMPT =
+  '请根据以上记录撰写{label}工作总结。要求：\n' +
+  '1. 使用第一人称，正式、平实的中文表述；\n' +
+  '2. 分为“一、总体情况”“二、主要工作与成效”“三、存在不足”“四、下一步打算”四个部分，每部分用自然段落表述；\n' +
+  '3. 不得编造记录中没有的数据或事项；\n' +
+  '4. 全文 800 至 1200 字，不使用 Markdown 标记。';
+
+/* ---------------------------------------------------------------- 日期工具 */
+const pad2 = n => String(n).padStart(2, '0');
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const parseISO = s => {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s || '').trim());
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+};
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dayDiff = (a, b) => Math.round(
+  (Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) -
+   Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 86400000);
+const spanDays = r => {
+  const s = parseISO(r.start), e = parseISO(r.end);
+  return s && e ? dayDiff(e, s) + 1 : 0;
+};
+function addMonths(d, n) { return new Date(d.getFullYear(), d.getMonth() + n, 1); }
+function weekBounds(d) {
+  const monday = addDays(startOfDay(d), -((d.getDay() + 6) % 7));
+  return [monday, addDays(monday, 6)];
+}
+function workYearStart(d) {
+  return new Date(d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1, 7, 1);
+}
+function quarterBounds(d) {
+  const ys = workYearStart(d);
+  const months = (d.getFullYear() - ys.getFullYear()) * 12 + (d.getMonth() - 7);
+  const q = Math.floor(months / 3);
+  const start = new Date(ys.getFullYear(), ys.getMonth() + q * 3, 1);
+  const end = new Date(start.getFullYear(), start.getMonth() + 3, 0);
+  return [start, end, q + 1];
+}
+function monthBounds(d) { return [new Date(d.getFullYear(), d.getMonth(), 1), new Date(d.getFullYear(), d.getMonth() + 1, 0)]; }
+
+/* ---------------------------------------------------------------- 状态 */
+const state = {
+  records: [],
+  selectedId: null,
+  editingId: null,
+  filter: 'all',
+  categories: Object.assign({}, DEFAULT_CATEGORIES),
+  category: Object.keys(DEFAULT_CATEGORIES)[0],
+  settings: { apiKey: '', prompt: DEFAULT_PROMPT },
+  dayW: 22,
+  scrollX: 0,
+  scrollY: 0,
+};
+
+function isHexColor(c) { return /^#[0-9A-Fa-f]{6}$/.test(String(c || '')); }
+function normalizeColor(c) { return isHexColor(c) ? String(c).toUpperCase() : PRESET_COLORS[0]; }
+function inferCategory(name) {
+  const text = String(name || '');
+  for (const [category, words] of CATEGORY_KEYWORDS) {
+    if (state.categories[category] && words.some(word => text.includes(word))) return category;
+  }
+  return state.categories['日常'] ? '日常' : Object.keys(state.categories)[0];
+}
+function categoryColor(name) { return state.categories[name] || PRESET_COLORS[0]; }
+
+function normalizeRecord(r, i) {
+  const name = String(r.name || r['项目名称'] || '').trim();
+  const status = String(r.status || r['完成情况'] || '');
+  let category = String(r.category || r['工作分类'] || r['分类'] || '').trim();
+  if (!category) category = inferCategory(name);
+  if (!state.categories[category]) state.categories[category] = normalizeColor(r.color || r['颜色']);
+  const doneAt = String(r.doneAt || r.done_at || r['完成时间'] || '').slice(0, 10);
+  return {
+    id: Number(r.id) || i + 1,
+    name,
+    start: String(r.start || r['开始时间'] || '').slice(0, 10),
+    end: String(r.end || r['截止时间'] || r['截至时间'] || '').slice(0, 10),
+    status,
+    category,
+    color: state.categories[category],
+    done: !!r.done || !!doneAt || /完成|已办|结束/.test(status),
+    doneAt,
+  };
+}
+
+function loadRecords() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_RECORDS) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw.map(normalizeRecord)
+      .filter(r => r.name && parseISO(r.start) && parseISO(r.end) && parseISO(r.end) >= parseISO(r.start));
+  } catch (e) { return []; }
+}
+function saveRecords() {
+  try { localStorage.setItem(STORE_RECORDS, JSON.stringify(state.records)); }
+  catch (e) { toast('保存失败：存储空间不足'); }
+}
+function loadSettings() {
+  const defaults = { apiKey: '', prompt: DEFAULT_PROMPT,
+    categories: Object.assign({}, DEFAULT_CATEGORIES) };
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE_SETTINGS) || '{}');
+    const categories = Object.assign({}, DEFAULT_CATEGORIES);
+    if (raw.categories && typeof raw.categories === 'object' && !Array.isArray(raw.categories)) {
+      Object.keys(raw.categories).forEach(key => {
+        const name = String(key).trim();
+        if (name) categories[name] = normalizeColor(raw.categories[key]);
+      });
+    }
+    return {
+      apiKey: String(raw.apiKey || ''),
+      prompt: String(raw.prompt || '') || DEFAULT_PROMPT,
+      categories,
+    };
+  } catch (e) { return defaults; }
+}
+function saveSettings(silent) {
+  try {
+    state.settings.categories = state.categories;
+    localStorage.setItem(STORE_SETTINGS, JSON.stringify(state.settings));
+    if (!silent) toast('设置已保存');
+  }
+  catch (e) { toast('保存设置失败'); }
+}
+
+/* ---------------------------------------------------------------- DOM */
+const $ = id => document.getElementById(id);
+const canvas = $('gantt');
+const wrap = $('ganttWrap');
+const ctx = canvas.getContext('2d');
+const L = { labelW: 116, headerH: 40, rowH: 36 };
+let cssW = 0, cssH = 0, geom = null, rafId = 0;
+
+/* ---------------------------------------------------------------- 甘特图 */
+function filterBounds() {
+  const today = startOfDay(new Date());
+  if (state.filter === 'week') return weekBounds(today);
+  if (state.filter === 'month') return monthBounds(today);
+  if (state.filter === 'quarter') { const [s, e] = quarterBounds(today); return [s, e]; }
+  return null;
+}
+
+function computeGeom() {
+  const today = startOfDay(new Date());
+  const strict = filterBounds();
+  let low, high;
+  if (strict) {
+    low = addDays(strict[0], -1);
+    high = addDays(strict[1], 1);
+  } else if (state.records.length) {
+    let min = null, max = null;
+    for (const r of state.records) {
+      const s = parseISO(r.start), e = parseISO(r.end);
+      if (!min || s < min) min = s;
+      if (!max || e > max) max = e;
+    }
+    low = min < today ? min : today;
+    high = max > today ? max : today;
+    low = addDays(low, -4);
+    high = addDays(high, 6);
+  } else {
+    low = addDays(today, -4);
+    high = addDays(today, 6);
+  }
+  const days = dayDiff(high, low) + 1;
+  return { low, high, days, today, strict, totalW: days * state.dayW };
+}
+
+function visibleRecords(g) {
+  if (!g) return [];
+  const lo = g.strict ? g.strict[0] : g.low;
+  const hi = g.strict ? g.strict[1] : g.high;
+  return state.records
+    .filter(r => parseISO(r.end) >= lo && parseISO(r.start) <= hi)
+    .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : (a.name < b.name ? -1 : 1)));
+}
+
+function fitCanvas() {
+  const rect = wrap.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  cssW = Math.max(1, Math.round(rect.width));
+  cssH = Math.max(1, Math.round(rect.height));
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  scheduleDraw();
+}
+
+function clampScroll(g, recs) {
+  const viewW = Math.max(0, cssW - L.labelW);
+  state.scrollX = Math.max(0, Math.min(state.scrollX, Math.max(0, g.totalW - viewW)));
+  const rowsH = Math.max(recs.length * L.rowH, L.rowH);
+  const viewH = Math.max(0, cssH - L.headerH);
+  state.scrollY = Math.max(0, Math.min(state.scrollY, Math.max(0, rowsH - viewH)));
+}
+
+function scheduleDraw() {
+  if (rafId) return;
+  rafId = requestAnimationFrame(() => { rafId = 0; draw(); });
+}
+
+function roundRect(c, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+function textColorFor(hex) {
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b < 150 ? '#FFFFFF' : '#1A1A1A';
+}
+
+function ellipsis(text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+function draw() {
+  if (!cssW || !cssH) return;
+  const g = geom = computeGeom();
+  const recs = visibleRecords(g);
+  clampScroll(g, recs);
+
+  const viewW = Math.max(0, cssW - L.labelW);
+  const viewH = Math.max(0, cssH - L.headerH);
+  const dayW = state.dayW;
+
+  ctx.clearRect(0, 0, cssW, cssH);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  /* ---------- 时间轴主体 ---------- */
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L.labelW, L.headerH, viewW, viewH);
+  ctx.clip();
+  ctx.translate(L.labelW - state.scrollX, L.headerH - state.scrollY);
+
+  const rowsH = Math.max(recs.length * L.rowH, L.rowH);
+  const totalW = g.totalW;
+
+  // 选中行底色
+  const selIndex = recs.findIndex(r => r.id === state.selectedId);
+  if (selIndex >= 0) {
+    ctx.fillStyle = '#e8f2ff';
+    ctx.fillRect(0, selIndex * L.rowH, totalW, L.rowH);
+  }
+
+  // 竖向网格
+  const step = dayW >= 16 ? 1 : 7;
+  ctx.lineWidth = 1;
+  for (let i = 0; i < g.days; i += step) {
+    const x = i * dayW + 0.5;
+    ctx.strokeStyle = step === 1 ? '#eceff4' : '#e3e8ef';
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, rowsH);
+    ctx.stroke();
+  }
+
+  // 月份分隔线
+  ctx.strokeStyle = '#d7dde6';
+  let cursor = new Date(g.low.getFullYear(), g.low.getMonth(), 1);
+  while (cursor <= g.high) {
+    const diff = dayDiff(cursor, g.low);
+    if (diff >= 0) {
+      const x = diff * dayW + 0.5;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rowsH); ctx.stroke();
+    }
+    cursor = addMonths(cursor, 1);
+  }
+
+  // 行分隔线 + 条形
+  recs.forEach((r, i) => {
+    const top = i * L.rowH;
+    ctx.strokeStyle = '#eef1f6';
+    ctx.beginPath(); ctx.moveTo(0, top + L.rowH - 0.5); ctx.lineTo(totalW, top + L.rowH - 0.5); ctx.stroke();
+
+    const s = parseISO(r.start), e = parseISO(r.end);
+    const x1 = dayDiff(s, g.low) * dayW;
+    const x2 = (dayDiff(e, g.low) + 1) * dayW;
+    const barTop = top + 8;
+    const barH = L.rowH - 16;
+    const selected = r.id === state.selectedId;
+
+    ctx.save();
+    roundRect(ctx, x1 + 1, barTop, Math.max(x2 - x1 - 2, 4), barH, 5);
+    ctx.fillStyle = r.color;
+    ctx.fill();
+    if (selected) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#087dff';
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (x2 - x1 > 62) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x1 + 6, barTop, x2 - x1 - 12, barH);
+      ctx.clip();
+      ctx.fillStyle = textColorFor(r.color);
+      ctx.font = '11px -apple-system,"Microsoft YaHei",sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(r.name, x1 + 6, barTop + barH / 2 + 0.5);
+      ctx.restore();
+    }
+
+    if (r.done) {
+      ctx.save();
+      ctx.fillStyle = textColorFor(r.color);
+      ctx.font = 'bold 11px -apple-system,"Microsoft YaHei",sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✓', x2 - 6, barTop + barH / 2 + 0.5);
+      ctx.restore();
+    }
+  });
+
+  // 今天竖线
+  if (g.today >= g.low && g.today <= g.high) {
+    const x = (dayDiff(g.today, g.low) + 0.5) * dayW;
+    ctx.save();
+    ctx.strokeStyle = '#087dff';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rowsH); ctx.stroke();
+    ctx.restore();
+  }
+
+  if (!recs.length) {
+    ctx.fillStyle = '#9aa1ad';
+    ctx.font = '13px -apple-system,"Microsoft YaHei",sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.fillText('暂无记录，请在左侧添加项目', 18, 18);
+  }
+  ctx.restore();
+
+  /* ---------- 表头 ---------- */
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L.labelW, 0, viewW, L.headerH);
+  ctx.clip();
+  ctx.translate(L.labelW - state.scrollX, 0);
+
+  ctx.fillStyle = '#f7f9fc';
+  ctx.fillRect(0, 0, totalW, L.headerH);
+
+  // 月份分组
+  const bandH = 20;
+  let m = new Date(g.low.getFullYear(), g.low.getMonth(), 1);
+  while (m <= g.high) {
+    const nxt = addMonths(m, 1);
+    const mx1 = Math.max(dayDiff(m, g.low), 0) * dayW;
+    const mx2 = (Math.min(dayDiff(nxt, g.low), g.days) * dayW);
+    ctx.strokeStyle = '#dfe4ec';
+    ctx.beginPath(); ctx.moveTo(mx1 + 0.5, 0); ctx.lineTo(mx1 + 0.5, L.headerH); ctx.stroke();
+    ctx.fillStyle = '#1b1f27';
+    ctx.font = '600 11px -apple-system,"Microsoft YaHei",sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${m.getFullYear()}年${m.getMonth() + 1}月`, mx1 + 6, bandH / 2);
+    m = nxt;
+  }
+
+  // 日期刻度
+  ctx.font = '11px -apple-system,"Microsoft YaHei",sans-serif';
+  ctx.fillStyle = '#6b7280';
+  for (let i = 0; i < g.days; i += step) {
+    const d = addDays(g.low, i);
+    const label = step === 1 ? String(d.getDate()) : `${d.getMonth() + 1}/${d.getDate()}`;
+    ctx.fillText(label, i * dayW + dayW / 2, bandH + (L.headerH - bandH) / 2);
+  }
+
+  // 今天标记
+  if (g.today >= g.low && g.today <= g.high) {
+    const x = (dayDiff(g.today, g.low) + 0.5) * dayW;
+    ctx.strokeStyle = '#087dff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, bandH); ctx.lineTo(x, L.headerH); ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#dfe4ec';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, L.headerH - 0.5); ctx.lineTo(totalW, L.headerH - 0.5); ctx.stroke();
+  ctx.restore();
+
+  /* ---------- 左侧项目名列 ---------- */
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, L.headerH, L.labelW, viewH);
+  ctx.clip();
+  ctx.fillStyle = '#fbfcfe';
+  ctx.fillRect(0, L.headerH, L.labelW, viewH);
+  ctx.translate(0, L.headerH - state.scrollY);
+  ctx.textBaseline = 'middle';
+  ctx.font = '12px -apple-system,"Microsoft YaHei",sans-serif';
+  recs.forEach((r, i) => {
+    const top = i * L.rowH;
+    if (r.id === state.selectedId) {
+      ctx.fillStyle = '#e8f2ff';
+      ctx.fillRect(0, top, L.labelW, L.rowH);
+    }
+    ctx.strokeStyle = '#eef1f6';
+    ctx.beginPath(); ctx.moveTo(0, top + L.rowH - 0.5); ctx.lineTo(L.labelW, top + L.rowH - 0.5); ctx.stroke();
+    ctx.fillStyle = '#1b1f27';
+    ctx.fillText(ellipsis(r.name, L.labelW - 22), 11, top + L.rowH / 2);
+  });
+  ctx.restore();
+
+  // 左列右边框
+  ctx.strokeStyle = '#dfe4ec';
+  ctx.beginPath(); ctx.moveTo(L.labelW - 0.5, 0); ctx.lineTo(L.labelW - 0.5, cssH); ctx.stroke();
+
+  /* ---------- 左上角 ---------- */
+  ctx.fillStyle = '#f7f9fc';
+  ctx.fillRect(0, 0, L.labelW, L.headerH);
+  ctx.strokeStyle = '#dfe4ec';
+  ctx.beginPath(); ctx.moveTo(0, L.headerH - 0.5); ctx.lineTo(L.labelW, L.headerH - 0.5); ctx.stroke();
+  ctx.fillStyle = '#1b1f27';
+  ctx.font = '600 12px -apple-system,"Microsoft YaHei",sans-serif';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('项目名称', 11, L.headerH - 9);
+}
+
+/* ---------------------------------------------------------------- 触控：拖动 / 缩放 / 点选 */
+const pointers = new Map();
+let baseDist = 0, baseDayW = 0, startX = 0, startY = 0, startScrollX = 0, startScrollY = 0, moved = false;
+
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    startX = e.clientX; startY = e.clientY;
+    startScrollX = state.scrollX; startScrollY = state.scrollY;
+    moved = false;
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    baseDist = Math.hypot(a.x - b.x, a.y - b.y);
+    baseDayW = state.dayW;
+    moved = true;
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (baseDist > 0) {
+      const midX = (a.x + b.x) / 2 - wrap.getBoundingClientRect().left - L.labelW;
+      const dayAtMid = (state.scrollX + Math.max(0, midX)) / state.dayW;
+      const next = Math.max(4, Math.min(110, baseDayW * (dist / baseDist)));
+      state.dayW = next;
+      state.scrollX = dayAtMid * next - Math.max(0, midX);
+      scheduleDraw();
+    }
+    return;
+  }
+
+  const dx = e.clientX - startX, dy = e.clientY - startY;
+  if (!moved && Math.hypot(dx, dy) > 6) moved = true;
+  if (moved) {
+    state.scrollX = startScrollX - dx;
+    state.scrollY = startScrollY - dy;
+    scheduleDraw();
+  }
+});
+
+function endPointer(e) {
+  const wasSingle = pointers.size === 1;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) baseDist = 0;
+
+  if (wasSingle && !moved) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (y > L.headerH) {
+      const index = Math.floor((y - L.headerH + state.scrollY) / L.rowH);
+      const recs = visibleRecords(geom || computeGeom());
+      if (index >= 0 && index < recs.length) select(recs[index].id);
+      else select(null);
+    }
+  }
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.ctrlKey) {
+    const factor = e.deltaY > 0 ? 1 / 1.12 : 1.12;
+    state.dayW = Math.max(4, Math.min(110, state.dayW * factor));
+  } else {
+    state.scrollX += e.deltaX || (e.shiftKey ? e.deltaY : 0);
+    if (!e.shiftKey) state.scrollY += e.deltaY;
+  }
+  scheduleDraw();
+}, { passive: false });
+
+/* ---------------------------------------------------------------- 渲染列表 / 详情 */
+function select(id) {
+  state.selectedId = id;
+  if (state.editingId != null && state.editingId !== id) exitEdit();
+  updateDetail();
+  scheduleDraw();
+}
+
+function selectedRecord() {
+  return state.records.find(r => r.id === state.selectedId) || null;
+}
+
+function updateDetail() {
+  const box = $('detail');
+  const r = selectedRecord();
+  if (!r) {
+    box.innerHTML = '<div class="nm"><span class="chip"></span>未选中记录</div>' +
+      '<div class="meta">点击右侧甘特图中的条目查看详情</div>';
+    $('btnDone').textContent = '确认完成';
+  } else {
+    const days = spanDays(r);
+    const doneText = r.done ? `已完成（完成时间：${r.doneAt || r.end}）` : '未确认完成';
+    box.innerHTML =
+      `<div class="nm"><span class="chip" style="background:${categoryColor(r.category)}"></span>${escapeHtml(r.name)}</div>` +
+      `<div class="meta">${escapeHtml(r.category)} · ${r.start} → ${r.end} · 共 ${days} 天</div>` +
+      `<div class="st">完成状态：${doneText}\n完成情况：${escapeHtml(r.status || '未填写')}</div>`;
+    $('btnDone').textContent = r.done ? '更新完成时间' : '确认完成';
+  }
+  $('countLabel').textContent = state.records.length ? `· ${state.records.length} 条` : '';
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function refresh() {
+  const g = computeGeom();
+  const recs = visibleRecords(g);
+  const names = { week: '本周', month: '本月', quarter: '本季度' };
+  $('summary').textContent = state.filter === 'all'
+    ? `共 ${state.records.length} 条记录`
+    : `${names[state.filter]} · 共 ${recs.length} 条记录`;
+  updateDetail();
+  scheduleDraw();
+}
+
+/* ---------------------------------------------------------------- 表单 */
+function fillForm(r) {
+  $('fStart').value = r ? r.start : iso(new Date());
+  $('fEnd').value = r ? r.end : iso(new Date());
+  $('fName').value = r ? r.name : '';
+  $('fStatus').value = r ? r.status : '';
+  state.category = r ? (r.category || inferCategory(r.name)) : state.category;
+  if (!state.categories[state.category]) state.category = Object.keys(state.categories)[0];
+  $('fCategory').value = state.category;
+  updateCategoryChip();
+}
+function clearForm() {
+  $('fName').value = '';
+  $('fStatus').value = '';
+  $('fStart').value = iso(new Date());
+  $('fEnd').value = iso(new Date());
+}
+function collectForm() {
+  const name = $('fName').value.trim();
+  if (!name) { toast('请填写项目名称'); $('fName').focus(); return null; }
+  const start = $('fStart').value, end = $('fEnd').value;
+  if (!parseISO(start) || !parseISO(end)) { toast('请选择开始时间和截至时间'); return null; }
+  if (parseISO(end) < parseISO(start)) { toast('截至时间不能早于开始时间'); return null; }
+  const category = state.categories[state.category] ? state.category : inferCategory(name);
+  return {
+    name, start, end, status: $('fStatus').value.trim(),
+    category, color: categoryColor(category),
+  };
+}
+
+function buildCategorySelect() {
+  const sel = $('fCategory');
+  sel.innerHTML = '';
+  Object.keys(state.categories).forEach(name => {
+    const option = document.createElement('option');
+    option.value = name;
+    option.textContent = name;
+    sel.appendChild(option);
+  });
+  if (!state.categories[state.category]) state.category = Object.keys(state.categories)[0];
+  sel.value = state.category;
+  updateCategoryChip();
+}
+
+function updateCategoryChip() {
+  $('categoryChip').style.background = categoryColor(state.category);
+}
+
+function openNewCategory() {
+  openSheet('新建工作分类', body => {
+    const nameField = document.createElement('div');
+    nameField.className = 'field';
+    const nameLabel = document.createElement('label');
+    nameLabel.textContent = '分类名称';
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.placeholder = '例如：培训';
+    nameInput.autocomplete = 'off';
+    nameField.append(nameLabel, nameInput);
+    body.appendChild(nameField);
+
+    const colorField = document.createElement('div');
+    colorField.className = 'field';
+    const colorLabel = document.createElement('label');
+    colorLabel.textContent = '分类颜色';
+    const row = document.createElement('div');
+    row.className = 'cat';
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    const colorInput = document.createElement('input');
+    colorInput.type = 'color';
+    colorInput.value = PRESET_COLORS[Object.keys(state.categories).length % PRESET_COLORS.length];
+    colorInput.style.cssText = 'flex:1;height:34px;padding:2px;border:1px solid var(--border);' +
+      'border-radius:8px;background:var(--soft)';
+    chip.style.background = colorInput.value;
+    colorInput.addEventListener('input', () => { chip.style.background = colorInput.value; });
+    row.append(chip, colorInput);
+    colorField.append(colorLabel, row);
+    body.appendChild(colorField);
+
+    const acts = document.createElement('div');
+    acts.className = 'sheet-actions';
+    const cancel = document.createElement('button');
+    cancel.textContent = '取消';
+    cancel.onclick = closeSheet;
+    const save = document.createElement('button');
+    save.className = 'primary';
+    save.textContent = '保存';
+    save.onclick = () => {
+      const name = nameInput.value.trim();
+      if (!name) { toast('请填写分类名称'); nameInput.focus(); return; }
+      const color = colorInput.value.toUpperCase();
+      state.categories[name] = color;
+      state.records.forEach(r => {
+        if (!r.category) r.category = inferCategory(r.name);
+        if (r.category === name) r.color = color;
+      });
+      saveRecords();
+      saveSettings(true);
+      state.category = name;
+      buildCategorySelect();
+      closeSheet();
+      refresh();
+      toast('已保存分类：' + name);
+    };
+    acts.append(cancel, save);
+    body.appendChild(acts);
+  });
+}
+
+/* ---------------------------------------------------------------- 记录 CRUD */
+function addRecord() {
+  const v = collectForm();
+  if (!v) return;
+  const id = Math.max(0, ...state.records.map(r => r.id)) + 1;
+  state.records.push({ id, ...v, done: false, doneAt: '' });
+  saveRecords();
+  clearForm();
+  const b = filterBounds();
+  if (b && (parseISO(v.end) < b[0] || parseISO(v.start) > b[1])) setFilter('all');
+  select(id);
+  refresh();
+  toast('已添加：' + v.name);
+}
+
+function setEditUI(on) {
+  $('btnEdit').textContent = on ? '保存修改' : '修改';
+  $('btnAdd').textContent = on ? '取消修改' : '添加';
+}
+
+function toggleEdit() {
+  if (state.editingId != null) { saveEdit(); return; }
+  const r = selectedRecord();
+  if (!r) { toast('请先点击甘特图中的记录'); return; }
+  state.editingId = r.id;
+  fillForm(r);
+  setEditUI(true);
+  toast('已载入，修改后点击“保存修改”');
+}
+
+function saveEdit() {
+  const r = selectedRecord();
+  if (!r || state.editingId !== r.id) { exitEdit(); return; }
+  const v = collectForm();
+  if (!v) return;
+  Object.assign(r, v);
+  saveRecords();
+  exitEdit();
+  const b = filterBounds();
+  if (b && (parseISO(r.end) < b[0] || parseISO(r.start) > b[1])) setFilter('all');
+  refresh();
+  toast('已保存修改');
+}
+
+function exitEdit() {
+  state.editingId = null;
+  setEditUI(false);
+  clearForm();
+}
+
+function deleteSelected() {
+  const r = selectedRecord();
+  if (!r) { toast('请先点击甘特图中的记录'); return; }
+  openSheet('删除记录', body => {
+    const p = document.createElement('p');
+    p.className = 'step';
+    p.textContent = `确定删除“${r.name}”吗？此操作不可撤销。`;
+    body.appendChild(p);
+    const acts = document.createElement('div');
+    acts.className = 'sheet-actions';
+    const no = document.createElement('button');
+    no.textContent = '取消';
+    no.onclick = closeSheet;
+    const yes = document.createElement('button');
+    yes.className = 'danger';
+    yes.textContent = '删除';
+    yes.onclick = () => {
+      state.records = state.records.filter(x => x.id !== r.id);
+      if (state.editingId === r.id) exitEdit();
+      state.selectedId = null;
+      saveRecords();
+      closeSheet();
+      refresh();
+      toast('已删除');
+    };
+    acts.append(no, yes);
+    body.appendChild(acts);
+  });
+}
+
+function confirmDone() {
+  const r = selectedRecord();
+  if (!r) { toast('请先点击甘特图中的记录'); return; }
+  const today = startOfDay(new Date());
+  r.done = true;
+  r.doneAt = iso(today);
+  const moved = today > parseISO(r.end);
+  if (moved) r.end = iso(today);
+  saveRecords();
+  if (state.editingId != null && state.editingId !== r.id) exitEdit();
+  refresh();
+  toast(moved
+    ? `已确认完成，结束时间已顺延至 ${r.end}`
+    : `已确认完成（完成时间 ${r.doneAt}）`);
+}
+
+/* ---------------------------------------------------------------- 过滤 */
+function setFilter(kind) {
+  state.filter = kind;
+  state.scrollX = 0;
+  state.scrollY = 0;
+  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.filter === kind));
+  refresh();
+}
+
+/* ---------------------------------------------------------------- 弹层与提示 */
+const overlay = $('overlay'), sheetBody = $('sheetBody'), sheetTitle = $('sheetTitle');
+function openSheet(title, build) {
+  sheetTitle.textContent = title;
+  sheetBody.innerHTML = '';
+  build(sheetBody);
+  overlay.hidden = false;
+}
+function closeSheet() { overlay.hidden = true; }
+$('sheetClose').addEventListener('click', closeSheet);
+overlay.addEventListener('click', e => { if (e.target === overlay) closeSheet(); });
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ---------------------------------------------------------------- 文件下载 */
+function downloadBlob(blob, filename) {
+  // Android 外壳（WebView）提供桥接：写入系统「下载」目录
+  if (window.AndroidBridge && window.AndroidBridge.saveFile) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const base64 = String(reader.result).split(',')[1] || '';
+        window.AndroidBridge.saveFile(filename, blob.type || 'application/octet-stream', base64);
+      } catch (err) { toast('保存失败：' + err.message); }
+    };
+    reader.onerror = () => toast('读取导出内容失败');
+    reader.readAsDataURL(blob);
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/* ---------------------------------------------------------------- 设置 */
+function openSettings() {
+  openSheet('设置', body => {
+    const mk = (text, hint) => {
+      const f = document.createElement('div');
+      f.className = 'field';
+      const l = document.createElement('label');
+      l.textContent = text;
+      f.appendChild(l);
+      if (hint) {
+        const h = document.createElement('div');
+        h.className = 'hint';
+        h.style.marginBottom = '5px';
+        h.textContent = hint;
+        f.appendChild(h);
+      }
+      body.appendChild(f);
+      return f;
+    };
+
+    const keyField = mk('DeepSeek API Key', '仅保存在本机浏览器；留空则生成 Word 总结时使用本地模板。');
+    const keyInput = document.createElement('input');
+    keyInput.type = 'password';
+    keyInput.value = state.settings.apiKey;
+    keyInput.placeholder = 'sk-…';
+    keyField.appendChild(keyInput);
+
+    const promptField = mk('总结提示词', '可用占位符：{label} 期间名称、{start} 开始日期、{end} 结束日期、{count} 记录条数。');
+    const promptBox = document.createElement('textarea');
+    promptBox.rows = 7;
+    promptBox.value = state.settings.prompt;
+    promptField.appendChild(promptBox);
+
+    const acts = document.createElement('div');
+    acts.className = 'sheet-actions';
+    const reset = document.createElement('button');
+    reset.textContent = '恢复默认提示词';
+    reset.onclick = () => { promptBox.value = DEFAULT_PROMPT; };
+    const save = document.createElement('button');
+    save.className = 'primary';
+    save.textContent = '保存';
+    save.onclick = () => {
+      const p = promptBox.value.trim();
+      if (!p) { toast('提示词不能为空'); return; }
+      state.settings = { apiKey: keyInput.value.trim(), prompt: p };
+      saveSettings();
+      closeSheet();
+    };
+    acts.append(reset, save);
+    body.appendChild(acts);
+  });
+}
+
+/* ---------------------------------------------------------------- 导入 / 导出记录 */
+$('btnImport').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', ev => {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const raw = JSON.parse(String(reader.result).replace(/^\ufeff/, ''));
+      const items = Array.isArray(raw) ? raw : raw.records;
+      if (!Array.isArray(items)) throw new Error('结构不正确');
+      if (raw && !Array.isArray(raw) && raw.categories && typeof raw.categories === 'object') {
+        Object.keys(raw.categories).forEach(key => {
+          const name = String(key).trim();
+          if (name) state.categories[name] = normalizeColor(raw.categories[key]);
+        });
+      }
+      const incoming = items.map(normalizeRecord)
+        .filter(r => r.name && parseISO(r.start) && parseISO(r.end));
+      if (!incoming.length) { toast('文件中没有可导入的记录'); return; }
+      askImportMode(file.name, incoming);
+    } catch (err) {
+      toast('读取失败：' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+function askImportMode(name, incoming) {
+  openSheet('导入记录', body => {
+    const p = document.createElement('p');
+    p.className = 'step';
+    p.textContent = `“${name}”读取到 ${incoming.length} 条记录，当前已有 ${state.records.length} 条。`;
+    body.appendChild(p);
+    const acts = document.createElement('div');
+    acts.className = 'sheet-actions';
+    const append = document.createElement('button');
+    append.textContent = '追加';
+    append.onclick = () => applyImport(name, incoming, false);
+    const replace = document.createElement('button');
+    replace.className = 'primary';
+    replace.textContent = '替换';
+    replace.onclick = () => applyImport(name, incoming, true);
+    acts.append(append, replace);
+    body.appendChild(acts);
+  });
+}
+
+function applyImport(source, incoming, replace) {
+  const merged = (replace ? [] : state.records.slice()).concat(incoming);
+  merged.forEach((r, i) => { r.id = i + 1; });
+  state.records = merged;
+  state.selectedId = null;
+  if (state.editingId != null) exitEdit();
+  saveRecords();
+  saveSettings(true);
+  buildCategorySelect();
+  closeSheet();
+  refresh();
+  toast(`已从 ${source} 导入 ${incoming.length} 条记录`);
+}
+
+$('btnExport').addEventListener('click', () => {
+  openSheet('导出记录', body => {
+    const p = document.createElement('p');
+    p.className = 'step';
+    p.textContent = `将导出全部 ${state.records.length} 条记录。`;
+    body.appendChild(p);
+    const acts = document.createElement('div');
+    acts.className = 'sheet-actions';
+    const j = document.createElement('button');
+    j.textContent = 'JSON 文件';
+    j.onclick = () => { exportJSON(); closeSheet(); };
+    const x = document.createElement('button');
+    x.className = 'primary';
+    x.textContent = 'Excel（CSV）';
+    x.onclick = () => { exportCSV(state.records, `西部计划工作记录-${iso(new Date())}.csv`); closeSheet(); };
+    acts.append(j, x);
+    body.appendChild(acts);
+  });
+});
+
+function exportJSON() {
+  const payload = {
+    app: '西部计划工作记录器',
+    version: 3,
+    exported_at: new Date().toISOString().slice(0, 19),
+    categories: state.categories,
+    records: state.records,
+  };
+  downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }),
+    `西部计划工作记录-${iso(new Date())}.json`);
+  toast('已导出 JSON');
+}
+
+function exportCSV(records, filename) {
+  if (!records.length) { toast('没有可导出的记录'); return; }
+  const head = ['序号', '项目名称', '工作分类', '开始时间', '截止时间', '持续天数',
+    '完成情况', '完成时间', '颜色'];
+  const rows = records.map((r, i) => [i + 1, r.name, r.category, r.start, r.end,
+    spanDays(r), r.status, r.doneAt || '', r.color]);
+  const csv = [head, ...rows].map(row => row.map(cell => {
+    const t = String(cell == null ? '' : cell);
+    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }).join(',')).join('\r\n');
+  downloadBlob(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }), filename);
+  toast('已导出 CSV');
+}
+
+/* ---------------------------------------------------------------- 工作总结 */
+document.querySelectorAll('[data-period]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const kind = btn.dataset.period;
+    const today = startOfDay(new Date());
+    let label, start, end;
+    if (kind === 'week') { label = '本周'; [start, end] = weekBounds(today); }
+    else if (kind === 'quarter') {
+      const [s, e, q] = quarterBounds(today);
+      label = `本年度第${q}季度`;
+      start = s; end = e;
+    } else {
+      label = '本年度';
+      start = workYearStart(today);
+      end = new Date(start.getFullYear() + 1, 6, 31);
+    }
+    const records = state.records.filter(r => parseISO(r.start) <= end && parseISO(r.end) >= start);
+    if (!records.length) { toast(`${label}（${iso(start)} 至 ${iso(end)}）没有记录`); return; }
+    openExportSheet(label, start, end, records);
+  });
+});
+
+function openExportSheet(label, start, end, records) {
+  openSheet('导出工作总结', body => {
+    const p = document.createElement('p');
+    p.className = 'step';
+    p.textContent = `${label}：${iso(start)} 至 ${iso(end)}（${records.length} 个项目）`;
+    body.appendChild(p);
+    const acts = document.createElement('div');
+    acts.className = 'sheet-actions';
+    const csv = document.createElement('button');
+    csv.textContent = 'Excel 明细';
+    csv.onclick = () => { exportCSV(records, `${label}-工作总结.csv`); closeSheet(); };
+    const word = document.createElement('button');
+    word.className = 'primary';
+    word.textContent = 'Word 总结';
+    word.onclick = () => { closeSheet(); doSummary(label, start, end, records); };
+    acts.append(csv, word);
+    body.appendChild(acts);
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.style.marginTop = '10px';
+    hint.textContent = 'Word 总结：已设置 API Key 时调用 DeepSeek 生成正文，否则使用本地模板生成。';
+    body.appendChild(hint);
+  });
+}
+
+async function doSummary(label, start, end, records) {
+  let text = null;
+  if (state.settings.apiKey) {
+    toast('正在调用 DeepSeek 生成总结…');
+    try {
+      text = await askDeepSeek(label, start, end, records);
+    } catch (err) {
+      toast('AI 生成失败，已改用本地模板：' + err.message);
+    }
+  }
+  if (!text) text = localSummary(label, start, end, records);
+  downloadWord(label, start, end, text, records);
+  toast('已导出 Word 总结');
+}
+
+function localSummary(label, start, end, records) {
+  const total = records.length;
+  const days = records.reduce((s, r) => s + spanDays(r), 0);
+  const done = records.filter(r => /完成|已办|结束/.test(r.status || '')).length;
+  const sorted = records.slice().sort((a, b) => spanDays(b) - spanDays(a));
+  const top = sorted.slice(0, 3).map(r => `“${r.name}”`).join('、');
+  const lines = [];
+  lines.push('一、总体情况');
+  lines.push(`${label}（${iso(start)} 至 ${iso(end)}），本人共参与 ${total} 项工作，累计 ${days} 天，` +
+    `其中已明确完成的 ${done} 项。工作内容涵盖基层服务、项目跟进与日常事务等方面，整体推进有序。`);
+  lines.push('二、主要工作与成效');
+  lines.push(`期间重点推进了${top}等工作，均按计划节点推进，未出现延误。` +
+    records.slice(0, 4).map((r, i) => `第${i + 1}项“${r.name}”（${r.start} 至 ${r.end}）${r.status || '按计划推进'}。`).join(''));
+  lines.push('三、存在不足');
+  lines.push('一是部分工作记录不够细致，阶段性成果的量化材料留存不足；二是多项任务并行时，时间统筹仍需加强。');
+  lines.push('四、下一步打算');
+  lines.push('一是完善工作台账，做到一事一记、及时归档；二是加强业务学习，提升独立处理复杂事务的能力；三是主动对接服务单位需求，把工作做细做实。');
+  return lines.join('\n');
+}
+
+async function askDeepSeek(label, start, end, records) {
+  const lines = [`统计周期：${iso(start)} 至 ${iso(end)}`, '项目记录：'];
+  records.forEach((r, i) => {
+    lines.push(`${i + 1}. 工作分类：${r.category}；项目名称：${r.name}；开始时间：${r.start}；截至时间：${r.end}；完成情况：${r.status || '（未填写）'}`);
+  });
+  const instruction = state.settings.prompt
+    .replace('{label}', label).replace('{start}', iso(start))
+    .replace('{end}', iso(end)).replace('{count}', String(records.length));
+  const prompt = lines.join('\n') + '\n\n' + instruction;
+
+  const res = await fetch(DEEPSEEK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + state.settings.apiKey },
+    body: JSON.stringify({
+      model: 'deepseek-chat',
+      messages: [
+        { role: 'system', content: '你是西部计划志愿者工作记录助手，擅长撰写规范、朴实的中文工作总结。' },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.7, max_tokens: 2400, stream: false,
+    }),
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  const text = data && data.choices && data.choices[0] && data.choices[0].message
+    ? String(data.choices[0].message.content || '').trim() : '';
+  if (!text) throw new Error('返回内容为空');
+  return text;
+}
+
+function downloadWord(label, start, end, text, records) {
+  const bodyHtml = text.split('\n').filter(t => t.trim()).map(line => {
+    const t = line.trim();
+    const isHeading = /^[一二三四五六七八九十]+、/.test(t);
+    return `<p style="${isHeading ? 'font-weight:600;text-indent:0;margin:10pt 0 6pt' : 'text-indent:2em;margin:0 0 8pt'}">${escapeHtml(t)}</p>`;
+  }).join('');
+  const rows = records.map((r, i) =>
+    `<tr><td>${i + 1}</td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.category)}</td><td>${r.start}</td><td>${r.end}</td><td>${escapeHtml(r.status || '')}</td></tr>`
+  ).join('');
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" ` +
+    `xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">` +
+    `<head><meta charset="utf-8"><title>${escapeHtml(label)}工作总结</title>` +
+    `<style>body{font-family:"宋体",SimSun;font-size:12pt;line-height:1.6}` +
+    `h1{font-family:"黑体",SimHei;font-size:16pt;text-align:center;margin:0 0 6pt}` +
+    `.info{text-align:center;color:#444;margin-bottom:14pt}` +
+    `table{border-collapse:collapse;width:100%;font-size:10.5pt}` +
+    `td,th{border:1px solid #999;padding:4pt 6pt}th{background:#eef4ff}</style></head><body>` +
+    `<h1>${escapeHtml(label)}工作总结</h1>` +
+    `<div class="info">统计周期：${iso(start)} 至 ${iso(end)}</div>` +
+    bodyHtml +
+    `<p style="margin-top:16pt;font-weight:600">附表：项目记录</p>` +
+    `<table><tr><th>序号</th><th>项目名称</th><th>工作分类</th><th>开始时间</th><th>截至时间</th><th>完成情况</th></tr>` +
+    rows + `</table></body></html>`;
+  downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword' }), `${label}-工作总结.doc`);
+}
+
+/* ---------------------------------------------------------------- 事件绑定 */
+$('btnAdd').addEventListener('click', () => {
+  if (state.editingId != null) { exitEdit(); return; }
+  addRecord();
+});
+$('btnEdit').addEventListener('click', toggleEdit);
+$('btnDel').addEventListener('click', deleteSelected);
+$('btnDone').addEventListener('click', confirmDone);
+$('btnNewCategory').addEventListener('click', openNewCategory);
+$('fCategory').addEventListener('change', e => {
+  state.category = e.target.value;
+  updateCategoryChip();
+});
+$('btnSettings').addEventListener('click', openSettings);
+document.querySelectorAll('#seg button').forEach(b => {
+  b.addEventListener('click', () => setFilter(b.dataset.filter));
+});
+
+/* ---------------------------------------------------------------- 初始化 */
+function init() {
+  state.settings = loadSettings();
+  state.categories = Object.assign({}, state.settings.categories);
+  state.records = loadRecords();
+  state.category = Object.keys(state.categories)[0];
+  buildCategorySelect();
+  fillForm(null);
+  updateDetail();
+  setEditUI(false);
+  refresh();
+  fitCanvas();
+  new ResizeObserver(() => fitCanvas()).observe(wrap);
+  window.addEventListener('resize', fitCanvas);
+  window.addEventListener('orientationchange', () => setTimeout(fitCanvas, 200));
+}
+
+init();
+</script>
+</body>
+</html>
